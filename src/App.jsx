@@ -1,4 +1,7 @@
-import { useEffect, useReducer } from "react";
+import { useEffect } from "react";
+
+import { useQuizContext } from "./hooks/useQuizContext";
+
 import Header from "./components/Header";
 import Main from "./components/Main";
 import Loader from "./components/Loader";
@@ -11,89 +14,27 @@ import FinishScreen from "./components/FinishScreen";
 import Footer from "./components/Footer";
 import Timer from "./components/Timer";
 
-const SECS_PER_QUESTION = 30;
-
-const initialState = {
-  questions: [],
-  // loading, error, ready, active, finished
-  status: "loading",
-  questionIndex: 0,
-  answer: null,
-  points: 0,
-  highscore: 0,
-  secondsRemaining: 0,
-};
-function reducer(state, action) {
-  switch (action.type) {
-    case "dataReceived":
-      return { ...state, questions: action.payload, status: "ready" };
-    case "dataFailed":
-      return { ...state, status: "error" };
-    case "start":
-      return {
-        ...state,
-        status: "active",
-        secondsRemaining: state.questions.length * SECS_PER_QUESTION,
-      };
-    case "newAnswer": {
-      const question = state.questions.at(state.questionIndex);
-      return {
-        ...state,
-        answer: action.payload,
-        points:
-          action.payload === question.correctOption
-            ? state.points + question.points
-            : state.points,
-      };
-    }
-    case "nextQuestion":
-      return { ...state, questionIndex: state.questionIndex + 1, answer: null };
-    case "finish":
-      return {
-        ...state,
-        status: "finished",
-        highscore:
-          state.highscore > state.points ? state.highscore : state.points,
-      };
-    case "restart":
-      return {
-        ...initialState,
-        questions: state.questions,
-        status: "ready",
-        highscore: state.highscore,
-      };
-    case "tick":
-      return {
-        ...state,
-        secondsRemaining: state.secondsRemaining - 1,
-        status: state.secondsRemaining <= 0 ? "finished" : state.status,
-      };
-    default:
-      throw new Error("Unknown action");
-  }
-}
-
 function App() {
-  const [
-    {
+  const {
+    state: {
       status,
-      questions,
       questionIndex,
       answer,
       points,
       highscore,
       secondsRemaining,
+      numQuestions,
+      maxPoints,
     },
     dispatch,
-  ] = useReducer(reducer, initialState);
-  const numQuestions = questions.length;
-  const maxPoints = questions.reduce((prev, cur) => prev + cur.points, 0);
+  } = useQuizContext();
+
   useEffect(() => {
     fetch("http://localhost:8000/questions")
       .then((res) => res.json())
       .then((data) => dispatch({ type: "dataReceived", payload: data }))
       .catch(() => dispatch({ type: "dataFailed" }));
-  }, []);
+  }, [dispatch]);
 
   return (
     <div className="app">
@@ -107,17 +48,13 @@ function App() {
         {status === "active" && (
           <>
             <ProgressBar
-              i={questionIndex}
+              questionIndex={questionIndex}
               numQuestions={numQuestions}
               points={points}
               maxPoints={maxPoints}
               answer={answer}
             />
-            <Question
-              questionItem={questions[questionIndex]}
-              dispatch={dispatch}
-              answer={answer}
-            />
+            <Question />
             <Footer>
               <NextButton
                 dispatch={dispatch}
